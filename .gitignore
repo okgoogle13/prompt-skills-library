@@ -7,6 +7,7 @@ venv/
 # Build outputs
 dist/
 !dist/.gitkeep
+.agents/skills/
 
 # Environment and secrets
 .envrc

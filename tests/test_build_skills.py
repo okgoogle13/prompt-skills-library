@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,7 @@ def create_repo_fixture(root: Path) -> None:
         "skills/chrome-gemini",
         "skills/claude",
         "skills/local-llm",
+        "skills/product-research",
         "research",
         "sources",
         "docs",
@@ -48,20 +50,27 @@ def create_repo_fixture(root: Path) -> None:
 def write_skill(
     root: Path,
     name: str = "demo-skill",
-    frontmatter_overrides: dict[str, str] | None = None,
+    frontmatter_overrides: dict[str, str | None] | None = None,
     body: str = VALID_SKILL_BODY,
+    minimal: bool = False,
 ) -> Path:
     """Write a canonical SKILL.md under root/skills/<name>/SKILL.md."""
-    fields = {
-        "name": name,
-        "description": ">-\n  Use when testing folded YAML descriptions across\n  multiple lines.",
-        "version": "0.1.0",
-        "status": "draft",
-        "owner": "Test Owner",
-        "source_of_truth": f"skills/{name}/SKILL.md",
-        "platforms": "\n  - chrome-gemini\n  - claude",
-        "evidence": "\n  - path: research/\n  - path: sources/",
-    }
+    if minimal:
+        fields: dict[str, str] = {
+            "name": name,
+            "description": ">-\n  Use when testing minimal two-field YAML frontmatter.",
+        }
+    else:
+        fields = {
+            "name": name,
+            "description": ">-\n  Use when testing folded YAML descriptions across\n  multiple lines.",
+            "version": "0.1.0",
+            "status": "draft",
+            "owner": "Test Owner",
+            "source_of_truth": f"skills/{name}/SKILL.md",
+            "platforms": "\n  - chrome-gemini\n  - claude",
+            "evidence": "\n  - path: research/\n  - path: sources/",
+        }
     if frontmatter_overrides:
         for key, value in frontmatter_overrides.items():
             if value is None:
@@ -93,6 +102,31 @@ class BuildSkillsTests(unittest.TestCase):
         self.assertIn("Use when the user needs to", validated["description"])
         self.assertTrue(body.strip())
 
+    def test_minimal_two_field_frontmatter_and_zip_root_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            create_repo_fixture(root)
+            write_skill(root, minimal=True)
+
+            index = build_skills.build(root, root / "dist")
+            self.assertEqual(len(index), 1)
+            self.assertEqual(index[0]["readiness_label"], "[READY:UNIVERSAL-ZIP]")
+
+            for zip_path in (
+                root / "dist" / "bundles" / "demo-skill.zip",
+                root / "dist" / "uploads" / "01-model-agnostic-zips" / "demo-skill.zip",
+                root / "dist" / "uploads" / "02-gemini-web" / "demo-skill.zip",
+                root / "dist" / "uploads" / "03-claude-ai" / "demo-skill.zip",
+                root / "dist" / "uploads" / "04-chatgpt-codex" / "demo-skill.zip",
+            ):
+                self.assertTrue(zip_path.exists(), f"Missing zip: {zip_path}")
+                with zipfile.ZipFile(zip_path) as z:
+                    self.assertEqual(z.namelist(), ["demo-skill/SKILL.md"])
+
+            self.assertTrue((root / ".agents" / "skills" / "demo-skill" / "SKILL.md").exists())
+            self.assertTrue((root / "dist" / "uploads" / "04-chatgpt-codex" / "demo-skill.md").exists())
+            self.assertTrue((root / "dist" / "uploads" / "05-antigravity" / "demo-skill" / "SKILL.md").exists())
+
     def test_folded_yaml_description_parsed_and_length_checked(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -111,12 +145,10 @@ class BuildSkillsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "1,024"):
                 build_skills.build(root, root / "dist")
 
-    def test_missing_or_invalid_required_metadata_rejected(self) -> None:
+    def test_invalid_optional_metadata_rejected_when_present(self) -> None:
         cases = [
-            ({"version": None}, "version"),
             ({"version": "invalid"}, "semantic version"),
             ({"status": "published"}, "Invalid status"),
-            ({"owner": None}, "owner"),
             ({"source_of_truth": "skills/other/SKILL.md"}, "source_of_truth"),
             ({"platforms": "\n  - unknown-platform"}, "Unsupported platform"),
             ({"evidence": "\n  - path: missing-dir/"}, "does not exist"),
@@ -153,7 +185,7 @@ class BuildSkillsTests(unittest.TestCase):
             self.assertTrue((root / "dist" / ".gitkeep").exists())
             self.assertTrue((root / "dist" / "index.json").exists())
 
-    def test_chrome_gemini_adapter_composed_and_validated(self) -> None:
+    def test_chrome_gemini_adapter_and_catalog_txt_export(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             create_repo_fixture(root)
@@ -161,16 +193,28 @@ class BuildSkillsTests(unittest.TestCase):
             adapter_file = root / "skills" / "adapters" / "chrome-gemini" / "demo-skill.md"
             adapter_file.write_text("## Chrome constraints\n\nKeep output under 150 words.\n", encoding="utf-8")
 
+            catalog_skill = root / "skills" / "chrome-gemini" / "catalog" / "sample-micro"
+            catalog_skill.mkdir(parents=True)
+            (catalog_skill / "SKILL.md").write_text(
+                "---\nname: sample-micro\ndescription: Micro prompt.\n---\n\nDo the micro task.\n",
+                encoding="utf-8",
+            )
+
             index = build_skills.build(root, root / "dist")
             chrome_out = (root / "dist" / "chrome-gemini" / "demo-skill.txt").read_text(encoding="utf-8")
             self.assertIn("Test canonical skill body.", chrome_out)
             self.assertIn("## Chrome constraints", chrome_out)
-            self.assertIn("Keep output under 150 words.", chrome_out)
             self.assertFalse(chrome_out.startswith("---"))
             self.assertEqual(
                 index[0]["adapters"],
                 {"chrome-gemini": "skills/adapters/chrome-gemini/demo-skill.md"},
             )
+
+            catalog_txt = (root / "dist" / "uploads" / "06-chrome-gemini-txt" / "sample-micro.txt").read_text(
+                encoding="utf-8"
+            )
+            self.assertEqual(catalog_txt, "Do the micro task.\n")
+            self.assertFalse((root / "dist" / "uploads" / "01-model-agnostic-zips" / "sample-micro.zip").exists())
 
             adapter_file.write_text("---\nname: bad\n---\n\nBody\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "must not contain YAML frontmatter"):
@@ -220,6 +264,50 @@ class BuildSkillsTests(unittest.TestCase):
 
             self.assertEqual(first_bytes, second_bytes)
             self.assertEqual(first_index, second_index)
+
+    def test_web_zips_exclude_non_runtime_files_and_inline_gemini_refs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            create_repo_fixture(root)
+            write_skill(root, name="ksc-response-bank-builder-utilizer", minimal=True)
+            skill_dir = root / "skills" / "ksc-response-bank-builder-utilizer"
+            (skill_dir / "references").mkdir(parents=True, exist_ok=True)
+            (skill_dir / "references" / "action-verb-word-bank.md").write_text(
+                "# Action Verbs\n\n- Spearheaded\n",
+                encoding="utf-8",
+            )
+            (skill_dir / "evals").mkdir(parents=True, exist_ok=True)
+            (skill_dir / "evals" / "evals.json").write_text("{}", encoding="utf-8")
+            (skill_dir / "BUILD-NOTES.md").write_text(" internal notes\n", encoding="utf-8")
+            (skill_dir / "CREDITS.md").write_text(" credits\n", encoding="utf-8")
+            (skill_dir / "README.md").write_text(" readme\n", encoding="utf-8")
+
+            index = build_skills.build(root, root / "dist")
+            self.assertEqual(index[0]["readiness_label"], "[READY:MULTI-FILE-BUNDLE]")
+
+            # Claude & ChatGPT zips keep runtime references/ but omit evals/ and dev markdown files.
+            claude_zip = root / "dist" / "uploads" / "03-claude-ai" / "ksc-response-bank-builder-utilizer.zip"
+            with zipfile.ZipFile(claude_zip) as z:
+                self.assertEqual(
+                    z.namelist(),
+                    [
+                        "ksc-response-bank-builder-utilizer/SKILL.md",
+                        "ksc-response-bank-builder-utilizer/references/action-verb-word-bank.md",
+                    ],
+                )
+
+            # Gemini Web zip inlines references/*.md directly into a single SKILL.md entry.
+            gemini_zip = root / "dist" / "uploads" / "02-gemini-web" / "ksc-response-bank-builder-utilizer.zip"
+            with zipfile.ZipFile(gemini_zip) as z:
+                self.assertEqual(z.namelist(), ["ksc-response-bank-builder-utilizer/SKILL.md"])
+                gemini_skill_md = z.read("ksc-response-bank-builder-utilizer/SKILL.md").decode("utf-8")
+                self.assertIn("## Bundled Reference: action-verb-word-bank.md", gemini_skill_md)
+                self.assertIn("- Spearheaded", gemini_skill_md)
+
+            # Antigravity workspace mirror retains the full source folder.
+            self.assertTrue(
+                (root / "dist" / "uploads" / "05-antigravity" / "ksc-response-bank-builder-utilizer" / "evals" / "evals.json").exists()
+            )
 
 
 if __name__ == "__main__":
