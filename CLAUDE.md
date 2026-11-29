@@ -6,7 +6,13 @@
 - Bootstrap env: `uv sync`
 - Validate all prompt/skill cards against schema (runs in CI on push/PR to `main`): `.venv/bin/python scripts/validate_cards.py`
   - Checks `examples/*prompt-card.yaml` and `examples/*skill-card.yaml` for the required root key (`prompt_card`/`skill_card`) and required fields (`id`, `title`, `version`, `status`)
-- No test suite, linter, or formatter is configured yet.
+- Validate and build canonical skills + platform upload packages:
+  - Validate only: `.venv/bin/python scripts/build_skills.py --validate-only`
+  - Build `dist/` & sync `.agents/skills/`: `.venv/bin/python scripts/build_skills.py`
+- Validate `prompt-router` registry:
+  - `.venv/bin/python -I skills/prompt-router/scripts/build_registry.py --check`
+  - `.venv/bin/python -I skills/prompt-router/scripts/build_registry.py --self-test`
+- Run unit tests: `.venv/bin/python -m unittest discover -s tests -v`
 
 ## Project identity
 
@@ -27,17 +33,21 @@ Always justify why adaptation of existing best practice is not enough.
 ```
 knowledge/         <- normalized source material (markdown, frontmatter)
 schemas/           <- canonical YAML schemas — do not modify without versioning
-skills/            <- runtime-adapted skill variants per surface
-  chrome-gemini/   <- Gemini in Chrome browser skills
-  claude/          <- Claude-specific prompt variants
-  antigravity/     <- Antigravity agent orchestration variants
-  local-llm/       <- Stricter variants for small local models
+skills/            <- canonical cross-platform skills (skills/<skill-name>/SKILL.md)
+  <skill-name>/    <- canonical skill source (strict kebab-case name + <1024-char description)
+  adapters/        <- optional platform-specific overlays (antigravity, chrome-gemini, claude, local-llm)
+  chrome-gemini/   <- catalog/<skill-name>/SKILL.md holds 24 isolated browser micro-skills
+  migration/       <- migration inventory & decision log
+  claude/          <- deprecated legacy platform folder (pointer stubs)
+  product-research/<- workflow docs & deprecated au-product-research stub
+dist/              <- gitignored build outputs (dist/uploads/01..06, bundles/, index.json)
 examples/          <- extracted examples from tutorials and docs
 evals/             <- test inputs, expected outputs, regression notes
 governance/        <- naming conventions, status model, review cadence
 sources/           <- source registry and scraping manifest
 kickoff/           <- founding brief and project history
 tasks/             <- active task tracking (current phase, backlog, done)
+tests/             <- unit tests for build_skills.py packaging and validation
 ```
 
 ## Phase awareness

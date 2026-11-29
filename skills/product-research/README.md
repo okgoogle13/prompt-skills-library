@@ -12,7 +12,7 @@ This directory is the canonical source for the portable workflow. Runtime worksp
 - `stage-prompts.md`: bounded stage-by-stage prompts, including Interview Me.
 - `templates/`: blank masters to copy into a purchase folder.
 - `adapters/`: runtime-specific instructions.
-- `au-product-research/`: packaged Agent Skill adapter.
+- `au-product-research/`: **Deprecated legacy copy** — promoted to canonical [`skills/au-product-research/SKILL.md`](../au-product-research/SKILL.md).
 
 ## Purchase folders
 

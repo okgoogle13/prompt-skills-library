@@ -26,6 +26,8 @@ Any newly proposed structure must justify why adaptation of existing best practi
 
 ```
 prompt-skills-library/
+├── index.md                # Master skills inventory, readiness taxonomy, and rollout guide
+├── skills-index.md         # Compact cross-platform index of canonical and Chrome catalog skills
 ├── knowledge/
 │   ├── canonical/          # Official vendor docs, normalized to markdown
 │   │   └── anthropic/
@@ -34,10 +36,14 @@ prompt-skills-library/
 ├── examples/               # Extracted examples from tutorials and docs
 ├── schemas/                # Canonical YAML schemas for prompt and skill cards
 ├── skills/
-│   ├── chrome-gemini/      # Runtime-adapted Gemini in Chrome skill variants
-│   ├── claude/             # Claude-specific prompt variants
-│   ├── local-llm/          # Stricter variants for local/small models
-│   └── antigravity/        # Antigravity agent orchestration variants
+│   ├── <skill-name>/       # 15 canonical cross-platform skills (SKILL.md + optional references/ & scripts/)
+│   ├── adapters/           # Platform-specific overlays (antigravity, chrome-gemini, claude, local-llm)
+│   ├── chrome-gemini/      # catalog/<skill-name>/SKILL.md for 24 isolated Chrome browser micro-skills
+│   └── migration/          # Migration inventory and audit trail
+├── scripts/
+│   ├── build_skills.py     # Validates canonical skills and builds dist/uploads/01..06 + .agents/skills/
+│   └── validate_cards.py   # Schema validator for prompt and skill cards
+├── tests/                  # Unit tests for skill validation and reproducible zip packaging
 ├── evals/                  # Test inputs, expected outputs, regression notes
 ├── governance/             # Naming conventions, status model, review cadence
 └── sources/                # Source registry and scraping manifest

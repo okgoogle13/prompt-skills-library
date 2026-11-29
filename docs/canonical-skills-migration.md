@@ -52,20 +52,26 @@ scripts/
 
 | Output | Purpose |
 |---|---|
-| `dist/skills/<skill-name>/` | Portable skill bundle |
-| `dist/bundles/<skill-name>.zip` | Reproducible upload-ready archive where applicable |
-| `dist/chrome-gemini/<skill-name>.txt` | Frontmatter-free prompt for Gemini in Chrome (canonical body composed with `skills/adapters/chrome-gemini/<skill-name>.md` when present, emitted only when `chrome-gemini` is listed in `platforms`) |
-| `dist/index.json` | Machine-readable skill index |
+| `dist/skills/<skill-name>/` | Portable skill bundle with normalized 2-key YAML frontmatter (`name`, `description`) |
+| `dist/bundles/<skill-name>.zip` | Reproducible upload-ready archive nested under `<skill-name>/SKILL.md` |
+| `dist/uploads/01-model-agnostic-zips/` | Self-contained `[READY:UNIVERSAL-ZIP]` single-file skill archives |
+| `dist/uploads/02-gemini-web/` | Gemini Web archives (inlining Markdown references for single-file parsers) |
+| `dist/uploads/03-claude-ai/` | Full runtime multi-file archives for Claude.ai (excluding `evals/` and repo dev notes) |
+| `dist/uploads/04-chatgpt-codex/` | Upload archives + copy-ready `.md` exports for ChatGPT and Codex |
+| `dist/uploads/05-antigravity/` | Unpacked skill directories (also mirrored to gitignored `.agents/skills/`) |
+| `dist/uploads/06-chrome-gemini-txt/` | Frontmatter-free `.txt` prompts for the 24 isolated Chrome catalog micro-skills |
+| `dist/chrome-gemini/<skill-name>.txt` | Frontmatter-free prompt for canonical skills declaring `chrome-gemini` |
+| `dist/index.json` | Machine-readable manifest covering `skills` (15) and `chrome_catalog` (24) |
 
 ## Validation
 
-The build script validates:
+The build script (`scripts/build_skills.py`) validates:
 
-- `SKILL.md` exists for every canonical skill directory
-- YAML frontmatter parses cleanly and includes all required metadata (`name`, `description`, `version`, `status`, `owner`, `source_of_truth`, `platforms`, `evidence`)
+- `SKILL.md` exists for every canonical skill directory under `skills/<skill-name>/`
+- YAML frontmatter parses cleanly and requires `name` and `description` (while validating optional governance fields `version`, `status`, `owner`, `source_of_truth`, `platforms`, `evidence` whenever present)
 - `name` is valid kebab-case (`<= 64` chars) and matches its parent folder
 - `description` is present (including folded/multiline YAML values) and `<= 1,024` characters
-- `version` is semantic (`vX.Y` / `X.Y.Z`), `status` is `draft | approved | deprecated`, `source_of_truth` points to `skills/<skill-name>/SKILL.md`, `platforms` is a non-empty subset of supported platforms, and `evidence` paths exist
+- When present, `version` is semantic (`vX.Y` / `X.Y.Z`), `status` is `draft | approved | deprecated`, `source_of_truth` points to `skills/<skill-name>/SKILL.md`, `platforms` is a non-empty subset of supported platforms, and `evidence` paths exist
 - Adapter references (`adapters` metadata or `skills/adapters/<platform>/<skill-name>.md`) resolve to existing files for declared platforms, and Chrome Gemini adapters contain no YAML frontmatter
 - `--dist-root` never overlaps repository source directories or deletes unexpected files (preserving `dist/.gitkeep`)
-- Generated `dist/` artifacts are reproducible
+- Generated `.zip` archives always nest under `<skill-name>/SKILL.md`, omit `.DS_Store` / `__MACOSX` and non-runtime files (`evals/`, `BUILD-NOTES.md`, `CREDITS.md`, `README.md`), and remain byte-reproducible
