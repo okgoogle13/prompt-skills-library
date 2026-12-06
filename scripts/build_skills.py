@@ -49,6 +49,9 @@ IGNORED_FILE_NAMES = {".DS_Store", "Thumbs.db"}
 IGNORED_DIR_NAMES = {"__MACOSX", "__pycache__"}
 NON_RUNTIME_ZIP_FILE_NAMES = {"BUILD-NOTES.md", "CREDITS.md", "README.md"}
 NON_RUNTIME_ZIP_DIR_NAMES = {"evals"}
+SCRIPT_SUFFIXES = {".py", ".sh", ".bash", ".zsh", ".js", ".ts", ".ps1", ".bat", ".cmd"}
+GEMINI_MAX_FILES = 100
+GEMINI_MAX_ZIP_BYTES = 100 * 1024 * 1024
 INLINE_GEMINI_REF_SKILLS = {"au-product-research", "ksc-response-bank-builder-utilizer"}
 
 FRONTMATTER_RE = re.compile(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", re.DOTALL)
@@ -355,11 +358,16 @@ def _is_ignored_path(rel_path: Path, exclude_non_runtime: bool = False) -> bool:
 def write_reproducible_zip(
     source_dir: Path,
     bundle_path: Path,
-    root_folder_name: str | None = None,
+    root_folder_name: str | None,
     exclude_non_runtime: bool = True,
-) -> None:
-    """Write a deterministic zip archive nesting entries under <root_folder_name>/SKILL.md."""
-    folder = root_folder_name or source_dir.name
+    strip_scripts: bool = False,
+) -> tuple[list[Path], list[Path]]:
+    """Write a deterministic zip nesting entries under <root_folder_name>/ (None = archive root).
+
+    Returns (included, stripped) relative paths, counted after all exclusions and stripping.
+    """
+    included: list[Path] = []
+    stripped: list[Path] = []
     with zipfile.ZipFile(bundle_path, "w", zipfile.ZIP_DEFLATED) as bundle:
         for file_path in sorted(source_dir.rglob("*")):
             if not file_path.is_file():
@@ -367,12 +375,17 @@ def write_reproducible_zip(
             rel_path = file_path.relative_to(source_dir)
             if _is_ignored_path(rel_path, exclude_non_runtime=exclude_non_runtime):
                 continue
-            arc_name = f"{folder}/{rel_path.as_posix()}"
+            if strip_scripts and rel_path.suffix.lower() in SCRIPT_SUFFIXES:
+                stripped.append(rel_path)
+                continue
+            arc_name = rel_path.as_posix() if root_folder_name is None else f"{root_folder_name}/{rel_path.as_posix()}"
             info = zipfile.ZipInfo(filename=arc_name, date_time=ZIP_TIMESTAMP)
             info.compress_type = zipfile.ZIP_DEFLATED
             mode = 0o755 if os.access(file_path, os.X_OK) else 0o644
             info.external_attr = (stat.S_IFREG | mode) << 16
             bundle.writestr(info, file_path.read_bytes())
+            included.append(rel_path)
+    return included, stripped
 
 
 def _has_bundled_assets(skill_dir: Path) -> bool:
@@ -439,7 +452,28 @@ def _build_gemini_web_zip(
                 encoding="utf-8",
             )
 
-        write_reproducible_zip(stage_dir, dest_zip, root_folder_name=name, exclude_non_runtime=True)
+        included, stripped = write_reproducible_zip(
+            stage_dir, dest_zip, root_folder_name=None, exclude_non_runtime=True, strip_scripts=True
+        )
+
+        if len(included) > GEMINI_MAX_FILES:
+            print(f"[WARN] {name}: Gemini zip has {len(included)} files (limit {GEMINI_MAX_FILES}).")
+        zip_bytes = dest_zip.stat().st_size
+        if zip_bytes > GEMINI_MAX_ZIP_BYTES:
+            print(f"[WARN] {name}: Gemini zip is {zip_bytes / (1024 * 1024):.1f} MB (limit 100 MB).")
+        if stripped:
+            texts = [
+                (stage_dir / rel).read_text(encoding="utf-8", errors="ignore")
+                for rel in included
+                if rel.suffix.lower() == ".md"
+            ]
+            referenced = [
+                rel.as_posix()
+                for rel in stripped
+                if any(rel.as_posix() in text or rel.name in text for text in texts)
+            ]
+            if referenced:
+                print(f"[WARN] {name}: Gemini zip strips scripts still referenced in markdown: {referenced}")
 
 
 def collect_skills(repo_root: Path) -> list[dict[str, Any]]:

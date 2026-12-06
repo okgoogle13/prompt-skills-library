@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -115,13 +118,15 @@ class BuildSkillsTests(unittest.TestCase):
             for zip_path in (
                 root / "dist" / "bundles" / "demo-skill.zip",
                 root / "dist" / "uploads" / "01-model-agnostic-zips" / "demo-skill.zip",
-                root / "dist" / "uploads" / "02-gemini-web" / "demo-skill.zip",
                 root / "dist" / "uploads" / "03-claude-ai" / "demo-skill.zip",
                 root / "dist" / "uploads" / "04-chatgpt-codex" / "demo-skill.zip",
             ):
                 self.assertTrue(zip_path.exists(), f"Missing zip: {zip_path}")
                 with zipfile.ZipFile(zip_path) as z:
                     self.assertEqual(z.namelist(), ["demo-skill/SKILL.md"])
+
+            with zipfile.ZipFile(root / "dist" / "uploads" / "02-gemini-web" / "demo-skill.zip") as z:
+                self.assertEqual(z.namelist(), ["SKILL.md"])
 
             self.assertTrue((root / ".agents" / "skills" / "demo-skill" / "SKILL.md").exists())
             self.assertTrue((root / "dist" / "uploads" / "04-chatgpt-codex" / "demo-skill.md").exists())
@@ -299,8 +304,8 @@ class BuildSkillsTests(unittest.TestCase):
             # Gemini Web zip inlines references/*.md directly into a single SKILL.md entry.
             gemini_zip = root / "dist" / "uploads" / "02-gemini-web" / "ksc-response-bank-builder-utilizer.zip"
             with zipfile.ZipFile(gemini_zip) as z:
-                self.assertEqual(z.namelist(), ["ksc-response-bank-builder-utilizer/SKILL.md"])
-                gemini_skill_md = z.read("ksc-response-bank-builder-utilizer/SKILL.md").decode("utf-8")
+                self.assertEqual(z.namelist(), ["SKILL.md"])
+                gemini_skill_md = z.read("SKILL.md").decode("utf-8")
                 self.assertIn("## Bundled Reference: action-verb-word-bank.md", gemini_skill_md)
                 self.assertIn("- Spearheaded", gemini_skill_md)
 
@@ -308,6 +313,84 @@ class BuildSkillsTests(unittest.TestCase):
             self.assertTrue(
                 (root / "dist" / "uploads" / "05-antigravity" / "ksc-response-bank-builder-utilizer" / "evals" / "evals.json").exists()
             )
+
+    def _build_with_assets(self, root: Path, files: dict[str, str], skill_md_extra: str = "") -> str:
+        """Build demo-skill with extra files; return captured stdout."""
+        create_repo_fixture(root)
+        write_skill(root, minimal=True, body=VALID_SKILL_BODY + skill_md_extra)
+        skill_dir = root / "skills" / "demo-skill"
+        for rel, content in files.items():
+            target = skill_dir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            build_skills.build(root, root / "dist")
+        return buf.getvalue()
+
+    def test_gemini_zip_is_flat_and_claude_zip_stays_wrapped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._build_with_assets(root, {"references/a.md": "# A\n"})
+            with zipfile.ZipFile(root / "dist/uploads/02-gemini-web/demo-skill.zip") as z:
+                self.assertEqual(z.namelist(), ["SKILL.md", "references/a.md"])
+            for rel in ("uploads/03-claude-ai/demo-skill.zip", "bundles/demo-skill.zip"):
+                with zipfile.ZipFile(root / "dist" / rel) as z:
+                    self.assertEqual(z.namelist(), ["demo-skill/SKILL.md", "demo-skill/references/a.md"])
+
+    def test_gemini_zip_strips_scripts_and_non_runtime_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._build_with_assets(
+                root,
+                {
+                    "scripts/x.py": "print(1)\n",
+                    "scripts/y.sh": "echo 1\n",
+                    "references/a.md": "# A\n",
+                    "evals/e.json": "{}",
+                    "README.md": "readme\n",
+                    "__pycache__/z.pyc": "x",
+                },
+            )
+            with zipfile.ZipFile(root / "dist/uploads/02-gemini-web/demo-skill.zip") as z:
+                self.assertEqual(z.namelist(), ["SKILL.md", "references/a.md"])
+            with zipfile.ZipFile(root / "dist/uploads/03-claude-ai/demo-skill.zip") as z:
+                self.assertIn("demo-skill/scripts/x.py", z.namelist())
+                self.assertIn("demo-skill/scripts/y.sh", z.namelist())
+
+    def test_gemini_file_count_warning_counts_after_stripping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # 99 refs + SKILL.md = 100 files, plus 5 stripped scripts: no warning.
+            files = {f"references/r{i}.md": "x\n" for i in range(99)}
+            files.update({f"scripts/s{i}.py": "x\n" for i in range(5)})
+            out = self._build_with_assets(Path(tmp), files)
+            self.assertNotIn("Gemini zip has", out)
+        with tempfile.TemporaryDirectory() as tmp:
+            files = {f"references/r{i}.md": "x\n" for i in range(100)}
+            out = self._build_with_assets(Path(tmp), files)
+            self.assertIn("[WARN] demo-skill: Gemini zip has 101 files", out)
+
+    def test_gemini_zip_size_warning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(build_skills, "GEMINI_MAX_ZIP_BYTES", 10):
+                out = self._build_with_assets(Path(tmp), {"references/a.md": "# A\n"})
+            self.assertIn("[WARN] demo-skill: Gemini zip is", out)
+            self.assertIn("limit 100 MB", out)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self._build_with_assets(Path(tmp), {"references/a.md": "# A\n"})
+            self.assertNotIn("limit 100 MB", out)
+
+    def test_gemini_warns_when_stripped_script_is_referenced(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self._build_with_assets(
+                Path(tmp),
+                {"scripts/tool.py": "print(1)\n"},
+                skill_md_extra="\nRun `scripts/tool.py` first.\n",
+            )
+            self.assertIn("strips scripts still referenced in markdown: ['scripts/tool.py']", out)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self._build_with_assets(Path(tmp), {"scripts/tool.py": "print(1)\n"})
+            self.assertNotIn("still referenced", out)
 
 
 if __name__ == "__main__":
