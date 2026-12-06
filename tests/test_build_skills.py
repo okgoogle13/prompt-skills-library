@@ -392,6 +392,40 @@ class BuildSkillsTests(unittest.TestCase):
             out = self._build_with_assets(Path(tmp), {"scripts/tool.py": "print(1)\n"})
             self.assertNotIn("still referenced", out)
 
+    def test_gemini_prompt_router_prunes_non_active_model_guides(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            create_repo_fixture(root)
+            write_skill(root, name="prompt-router", minimal=True)
+            skill_dir = root / "skills" / "prompt-router"
+            files = {
+                "references/model-registry.md": "# Active\n",
+                "references/model-registry-archive.md": "# Archive\n",
+                "references/model-guides/active-model.md": "---\ntier: active\n---\n# Active\n",
+                "references/model-guides/legacy-model.md": "---\nstatus: legacy\n---\n# Legacy\n",
+                "references/model-guides/nested/archived-model.md": "---\nstatus: legacy\n---\n# Nested\n",
+                "references/model-guides/no-fm.md": "# No frontmatter\n",
+            }
+            for rel, content in files.items():
+                target = skill_dir / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+
+            build_skills.build(root, root / "dist")
+
+            with zipfile.ZipFile(root / "dist/uploads/02-gemini-web/prompt-router.zip") as z:
+                self.assertEqual(
+                    z.namelist(),
+                    [
+                        "SKILL.md",
+                        "references/model-guides/active-model.md",
+                        "references/model-registry.md",
+                    ],
+                )
+            with zipfile.ZipFile(root / "dist/uploads/03-claude-ai/prompt-router.zip") as z:
+                self.assertIn("prompt-router/references/model-registry-archive.md", z.namelist())
+                self.assertIn("prompt-router/references/model-guides/legacy-model.md", z.namelist())
+
 
 if __name__ == "__main__":
     unittest.main()

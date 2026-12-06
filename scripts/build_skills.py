@@ -404,6 +404,25 @@ def _has_bundled_assets(skill_dir: Path) -> bool:
     return False
 
 
+def _prune_gemini_prompt_router_refs(stage_dir: Path) -> None:
+    """Keep only active-tier model guides and drop the archive registry for Gemini Web."""
+    archive_file = stage_dir / "references" / "model-registry-archive.md"
+    if archive_file.exists():
+        archive_file.unlink()
+
+    guides_dir = stage_dir / "references" / "model-guides"
+    if not guides_dir.is_dir():
+        return
+
+    for guide_path in guides_dir.rglob("*.md"):
+        try:
+            fm, _ = parse_frontmatter(guide_path.read_text(encoding="utf-8"))
+        except ValueError:
+            fm = {}
+        if fm.get("tier") != "active":
+            guide_path.unlink()
+
+
 def _build_gemini_web_zip(
     name: str,
     description: str,
@@ -451,6 +470,9 @@ def _build_gemini_web_zip(
                 render_minimal_skill_md(name, description, effective_body),
                 encoding="utf-8",
             )
+
+        if name == "prompt-router":
+            _prune_gemini_prompt_router_refs(stage_dir)
 
         included, stripped = write_reproducible_zip(
             stage_dir, dest_zip, root_folder_name=None, exclude_non_runtime=True, strip_scripts=True
