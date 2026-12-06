@@ -65,5 +65,8 @@ skill_card:
 
   changelog:
     - version: "v1.0"
+      date: "2026-12-07"
+      note: "Chrome copy added at skills/chrome-gemini/catalog/run-screen-review/SKILL.md (exported by build_skills.py to dist/uploads/06-chrome-gemini-txt/). This card remains the metadata record; keep prompt_template and the SKILL.md body in step. Still untested in Chrome."
+    - version: "v1.0"
       date: "2026-12-01"
       note: "Initial draft; untested; Chrome copy not yet created."

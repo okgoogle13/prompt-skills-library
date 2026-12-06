@@ -27,6 +27,16 @@ This task is outside the P1-001 to P1-010 sequence. `source_refs` cites the repo
 
 Commit 1fe362d (draft card). Test results: pending.
 
+### Update: 2026-12-07
+
+- Done: Chrome copy created at `skills/chrome-gemini/catalog/run-screen-review/SKILL.md` (frontmatter `name`, `description`, `icon`; no `chrome_skill_id` until saved in Chrome). `build_skills.py` emits `dist/uploads/06-chrome-gemini-txt/run-screen-review.txt`; `build_skills.py`, `--validate-only`, `validate_cards.py`, `build_registry.py --check` and unit tests all pass.
+- Path decision: catalog `SKILL.md` is the Chrome export source (the only path `collect_chrome_catalog` reads); the flat card stays as the metadata record because `validate_cards.py` and the catalog do not read `skills/chrome-gemini/*.skill-card.yaml`. Not a duplicate: card = metadata, SKILL.md = shipped prompt. Keep the two bodies in step by hand.
+- Trial: NOT run. Claude has no Chrome/Gemini access. A fetch-based simulation also failed: the sub-agent has no local file access so it could not load the skill, and two guessed URLs (techradar.com/reviews/sony-wh-1000xm5, soundguys.com/sony-wh-1000xm5-review-135619/) returned 404. No results are recorded; none are claimed.
+- Friction so far (design only, untested): the card's section 7 needs the owner to open passages by hand; the Chrome copy drops "ask nothing" and "no follow-ups" into explicit lines because the built-in catalog skills append follow-up questions by default.
+- Remaining: save skill in Chrome from SKILL.md; run on the three page types above; owner checks verdicts; record friction per page here; decide approve/edit/defer; then move to `tasks/done.md`.
+- Blocked by: owner trial in Chrome
+- Next: in Chrome, open chrome://skills, create `run-screen-review` from the SKILL.md body, run on a self-purchase page (e.g. an RTINGS review)
+
 ### Update: 2026-12-01
 
 - Done: draft card committed
