@@ -40,3 +40,27 @@
   - 2026-11-23: unified spelling convention to AU/UK English across all 89 model guides and skill files (e.g. -ise, -our, -re, double-l); URLs, API parameters, and code literals preserved; 0 unintended US spellings in prose.
   - `build_registry.py --check` → `guides=89 registry_rows=89 active=20 archive=69`, "registry up to date", exit 0; `--self-test` → ALL PASS; `scripts/validate_cards.py` exit 0; `diff -rq` against `~/.claude/skills/prompt-router/` clean.
 - **Open:** none.
+
+### PR-002 Converge prompt-router model-recommendation contract & clean up deprecated legacy tree
+- **Status:** done
+- **Phase:** 1
+- **Surface:** cross-platform (`skills/prompt-router/`)
+- **Completed:** 2026-12-07 (`d8c43d5`, cleanup follow-up on `main`)
+- **Spec:** `docs/ideas/prompt-router-spec.md`
+- **Outcome:** Converged `skills/prompt-router/SKILL.md`, `references/review.md`, `references/adapt.md`, `evals/` (`evals.json`, `trigger-evals.json`, `evals/prompt-router-test-cases.md`), `README.md`, `BUILD-NOTES.md`, and spec on the canonical model-recommendation contract (primary model + distinct `Alternative:` + guide-supported `Run settings:` on host-only/no-model `write`/`optimise`/`review`; user-named models take precedence). Removed unreferenced duplicate legacy files from deprecated `skills/claude/prompt-router/` (`BUILD-NOTES.md`, `CREDITS.md`, `README.md`, `evals/`, `references/`, `scripts/`), leaving only the deprecated `SKILL.md` pointer stub.
+- **Evidence:**
+  - Commit `d8c43d5` pushed to `origin/main`.
+  - `.venv/bin/python -I skills/prompt-router/scripts/build_registry.py --check` and `--self-test` pass.
+  - `.venv/bin/python scripts/build_skills.py --validate-only` and `.venv/bin/python -m unittest discover -s tests -v` pass.
+- **Open:** none.
+
+### P1-GW-PRUNE Prune non-active prompt-router guides and archive from Gemini Web ZIP
+- **Status:** done
+- **Phase:** 1
+- **Surface:** gemini-web (`scripts/build_skills.py`)
+- **Completed:** 2026-12-07 (`6bf3a78`)
+- **Outcome:** Updated `scripts/build_skills.py` so `dist/uploads/02-gemini-web/prompt-router.zip` omits `references/model-registry-archive.md` and non-`tier: active` guides under `references/model-guides/`, retaining only active-tier guides, while keeping `03-claude-ai/` and `bundles/` full. Updated `CLAUDE.md`, `docs/canonical-skills-migration.md`, `index.md`, and `tests/test_build_skills.py`.
+- **Evidence:**
+  - Commit `6bf3a78` pushed to `origin/main`.
+  - `.venv/bin/python -m unittest discover -s tests -v` and `.venv/bin/python scripts/build_skills.py --validate-only` pass.
+- **Open:** none.
