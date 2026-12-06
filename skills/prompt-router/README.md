@@ -1,6 +1,6 @@
 # prompt-router skill
 
-A portable, modular skill for writing, optimising, adapting and reviewing LLM prompts and context. It reduces prompt, context and token bloat while preserving essential meaning and task requirements.
+A portable, modular skill for writing, optimising, adapting and reviewing LLM prompts and context, and recommending the best-fit model, reasoning effort, and run settings for a prompt draft. It reduces prompt, context and token bloat while preserving essential meaning and task requirements.
 
 ## Package layout
 
@@ -16,11 +16,11 @@ A portable, modular skill for writing, optimising, adapting and reviewing LLM pr
 
 ## Core routes
 
-- **Write** — turn a brief, sketch or notes into a complete prompt.
-- **Optimise** — materially improve prompts and context; remove redundancy and token/context bloat while preserving the task contract.
-- **Adapt** — adapt, migrate, port or convert a prompt to or between models. `prompt-router` handles adapt/migrate/port/convert; the separate `migrate-prompt` skill is retired.
-- **Review** — identify material weaknesses without rewriting.
-- **Clarify** — ask one focused question when a required route or model cannot be resolved.
+- **Write** — turn a brief, sketch or notes into a complete prompt (resolves a recommended model, effort level, and guide-supported run settings when no model is named).
+- **Optimise** — materially improve prompts and context; remove redundancy and token/context bloat while preserving the task contract (resolves a recommended model, effort level, and guide-supported run settings when no model is named).
+- **Adapt** — adapt, migrate, port or convert a prompt to or between concrete models (`[source unspecified]` runs with the named target guide alone; unspecified, host-only, or family-only targets fail closed to `clarify`). `prompt-router` handles adapt/migrate/port/convert; the separate `migrate-prompt` skill is retired.
+- **Review** — identify material weaknesses without rewriting, and handle standalone model/effort/run-settings selection on a draft; applies model-specific checks only when material and never manufactures findings merely because a model was recommended.
+- **Clarify** — fail-closed gate asking one focused question (0 guides read) when input is empty, a model phrase is unresolved/ambiguous, an `adapt` target is missing/host-only, or a `write` brief has materially divergent readings.
 
 ## Portability
 

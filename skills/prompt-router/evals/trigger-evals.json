@@ -102,5 +102,13 @@
   {
     "query": "convert this CSV file to JSON with a python script",
     "should_trigger": false
+  },
+  {
+    "query": "Which LLM model, reasoning effort, and run settings best fit this prompt draft? 'Audit src/auth.ts for session fixation and return a JSON report.'",
+    "should_trigger": true
+  },
+  {
+    "query": "What model and thinking level should I use for this system prompt: 'Classify {{ticket}} into billing, bug, or feature...'?",
+    "should_trigger": true
   }
 ]
