@@ -41,7 +41,7 @@ prompt-skills-library/
 │   ├── chrome-gemini/      # catalog/<skill-name>/SKILL.md for 24 isolated Chrome browser micro-skills
 │   └── migration/          # Migration inventory and audit trail
 ├── scripts/
-│   ├── build_skills.py     # Validates canonical skills and builds dist/uploads/01..06 + .agents/skills/
+│   ├── build_skills.py     # Validates canonical skills and builds dist/uploads/01..06 + .agents/skills/ (Gemini Web ZIPs are flat and script-free)
 │   └── validate_cards.py   # Schema validator for prompt and skill cards
 ├── tests/                  # Unit tests for skill validation and reproducible zip packaging
 ├── evals/                  # Test inputs, expected outputs, regression notes

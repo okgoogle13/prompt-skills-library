@@ -9,6 +9,9 @@
 - Validate and build canonical skills + platform upload packages:
   - Validate only: `.venv/bin/python scripts/build_skills.py --validate-only`
   - Build `dist/` & sync `.agents/skills/`: `.venv/bin/python scripts/build_skills.py`
+    - Gemini Web ZIPs (`dist/uploads/02-gemini-web/`) are flat (`SKILL.md` at the archive root, no `<skill>/` prefix) and script-free: executable scripts (`.py`, `.sh`, `.js`, etc.) are stripped. `evals/`, root `README.md`/`BUILD-NOTES.md`/`CREDITS.md`, `.DS_Store` and `__pycache__` are excluded.
+    - Claude (`03-claude-ai/`) and `bundles/` ZIPs stay wrapped as `<skill>/SKILL.md` and keep scripts.
+    - Non-failing Gemini build warnings: more than 100 files after exclusions and stripping; finished ZIP over 100 MB; retained Markdown appears to reference a stripped script. The script-reference check is a substring heuristic, not dependency analysis, and can give false positives.
 - Validate `prompt-router` registry:
   - `.venv/bin/python -I skills/prompt-router/scripts/build_registry.py --check`
   - `.venv/bin/python -I skills/prompt-router/scripts/build_registry.py --self-test`

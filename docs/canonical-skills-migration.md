@@ -55,7 +55,7 @@ scripts/
 | `dist/skills/<skill-name>/` | Portable skill bundle with normalized 2-key YAML frontmatter (`name`, `description`) |
 | `dist/bundles/<skill-name>.zip` | Reproducible upload-ready archive nested under `<skill-name>/SKILL.md` |
 | `dist/uploads/01-model-agnostic-zips/` | Self-contained `[READY:UNIVERSAL-ZIP]` single-file skill archives |
-| `dist/uploads/02-gemini-web/` | Gemini Web archives (inlining Markdown references for single-file parsers) |
+| `dist/uploads/02-gemini-web/` | Gemini Web archives: flat (`SKILL.md` at the root), scripts stripped, Markdown references inlined for single-file parsers where configured |
 | `dist/uploads/03-claude-ai/` | Full runtime multi-file archives for Claude.ai (excluding `evals/` and repo dev notes) |
 | `dist/uploads/04-chatgpt-codex/` | Upload archives + copy-ready `.md` exports for ChatGPT and Codex |
 | `dist/uploads/05-antigravity/` | Unpacked skill directories (also mirrored to gitignored `.agents/skills/`) |
